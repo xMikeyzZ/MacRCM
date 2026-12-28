@@ -15,9 +15,11 @@ Needs macOS 12 or later and Xcode or the Xcode Command Line Tools.
 
 ```sh
 swift build -c release
-sudo install -d /usr/local/bin
-sudo install .build/release/macrcm /usr/local/bin/
+install .build/release/macrcm /opt/homebrew/bin/
 ```
+
+This uses Homebrew's folder on Apple silicon. Without Homebrew, use `/usr/local/bin` with `sudo`.
+Repeat both commands after changing the code.
 
 ## Menu
 
