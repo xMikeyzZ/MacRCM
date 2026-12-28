@@ -67,15 +67,15 @@ public enum Screen {
         tcsetattr(0, TCSADRAIN, &t)
     }
 
-    /// Logo, sized by the window alone so that it is the same on every screen, with air around it if there is room.
+    /// Logo, sized by the window alone so that it is the same on every screen, with room above it when there is space.
     private static var masthead: [String] {
         let (rows, cols) = size
-        if cols >= 74, rows >= 26 { return rows >= 30 ? [""] + Logo.large.painted + [""] : Logo.large.painted }
-        if cols >= 37, rows >= 14 { return rows >= 18 ? [""] + Logo.small.painted + [""] : Logo.small.painted }
+        if cols >= 74, rows >= 26 { return (rows >= 30 ? [""] : []) + Logo.large.painted }
+        if cols >= 37, rows >= 14 { return (rows >= 18 ? [""] : []) + Logo.small.painted }
         return ["  " + Style.accent("MacRCM")]
     }
 
-    /// Everything above the content: logo and the current place.
+    /// Everything above the content: logo, a blank line, and the current place.
     static func header(_ path: [String]) -> [String] {
         // When the path is too long, its end matters most: that is where you are.
         var parts = path
@@ -84,7 +84,11 @@ public enum Screen {
             if parts[1] != "…" { parts.insert("…", at: 1) }
             if parts.count == 3 { break }
         }
-        return masthead + ["  " + Style.bold(fit(parts.joined(separator: " › "), size.cols - 4)), ""]
+        // At the root the path would repeat the logo, so a quiet subtitle takes its place.
+        let line = parts == ["MacRCM"]
+            ? Style.dim(fit("Payloads for a Nintendo Switch", size.cols - 4))
+            : Style.bold(fit(parts.joined(separator: " › "), size.cols - 4))
+        return masthead + ["", "  " + line, ""]
     }
 
     private static func line(_ hints: [Hint]) -> String {
