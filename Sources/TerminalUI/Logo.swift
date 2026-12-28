@@ -24,9 +24,10 @@ struct Logo {
 █ ▀ █ █▀▀█ █     █▀█  █    █ ▀ █
 ▓   ▓ ▓  ▓ ▀▄▄▄  ▓  ▓ ▀▄▄▄ ▓   ▓
 ░   ░ ░     ░    ░  ░  ░   ░   ░
-""", shades: [220, 214, 208, 130])
+""", shades: [208, 208, 130, 130])
 
-    /// One orange per line, from bright letters to dark drips (256-color palette).
+    /// Two tones per logo: the accent orange for the solid letters, dark brown for the drips below them.
+    /// Same palette as the large logo, so the two sizes share one identity.
     private init(art: String, shades: [Int]) {
         painted = zip(art.components(separatedBy: "\n"), shades).map { "  " + Style.paint($0, "38;5;\($1)") }
     }
