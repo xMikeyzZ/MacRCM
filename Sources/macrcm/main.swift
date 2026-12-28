@@ -10,8 +10,6 @@ func main(_ input: [String]) throws {
     switch input.first {
     case "status": try runStatus(args)
     case "payload": try runPayload(args)
-    case "theme": try runTheme(args)
-    case "hekate": try runHekate(args)
     case "send": try runSend(args)
     case nil where isatty(0) == 1 && isatty(1) == 1: do { try Menus().run() } catch is Quit {}
     case nil, "help", "-h", "--help": print(help)

@@ -1,6 +1,4 @@
-import CoreGraphics
 import Foundation
-import ImageIO
 import MTPKit
 import SwitchKit
 import TerminalUI
@@ -24,61 +22,6 @@ func file(_ name: String, _ d: Data) throws -> URL {
     return u
 }
 func noise(_ n: Int) -> Data { var x: UInt32 = 1; return Data((0..<n).map { _ in x = x &* 1_664_525 &+ 1_013_904_223; return UInt8(x >> 24) }) }
-
-// MARK: Archives
-for d in [Data(), Data([1]), Data([1, 2, 3]), Data(count: 5000), noise(70_000), Data("abcabcabcabcabcabcabcabcabcabcabcab".utf8), noise(4096) + noise(4096) + noise(5000)] {
-    check(try Yaz0.decompress(Yaz0.compress(d)) == d, "Yaz0 round trip, \(d.count) bytes", quiet: true)
-}
-check(Yaz0.compress(Data(count: 100_000)).count < 2000, "Yaz0 round trips and compresses")
-let packed = SARC.pack(["info.json": Data("{}".utf8), "image.jpg": noise(1001), "a": Data()])
-check(try SARC.unpack(packed) == ["info.json": Data("{}".utf8), "image.jpg": noise(1001), "a": Data()], "SARC round trip")
-for n in stride(from: 0, to: packed.count, by: 97) { _ = try? SARC.unpack(packed.prefix(n)) }
-let squeezed = Yaz0.compress(packed)
-for n in 0..<min(400, squeezed.count) { var d = squeezed; d[n] ^= 0xFF; _ = (try? Yaz0.decompress(d)).map { try? SARC.unpack($0) } }
-check(true, "damaged archives never crash")
-
-// MARK: Pictures
-/// 4 × 2 blocks: red top left, green top right, blue bottom left, white bottom right.
-func testImage(_ w: Int, _ h: Int, type: String = "public.png", orientation: Int = 1) throws -> URL {
-    let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    for (x, y, r, g, b) in [(0, 1, 1.0, 0.0, 0.0), (1, 1, 0, 1, 0), (0, 0, 0, 0, 1), (1, 0, 1, 1, 1)] {
-        c.setFillColor(CGColor(srgbRed: r, green: g, blue: b, alpha: 1))
-        c.fill(CGRect(x: x * w / 2, y: y * h / 2, width: w / 2, height: h / 2))
-    }
-    let u = dir.appendingPathComponent("\(UUID().uuidString).img")
-    let d = CGImageDestinationCreateWithURL(u as CFURL, type as CFString, 1, nil)!
-    CGImageDestinationAddImage(d, c.makeImage()!, [kCGImagePropertyOrientation: orientation] as CFDictionary)
-    check(CGImageDestinationFinalize(d), "test image", quiet: true)
-    return u
-}
-func color(_ p: Picture, _ x: Int, _ y: Int) -> [UInt8] { let i = (y * p.width + x) * 4; return Array(p.pixels[i..<(i + 4)]) } // B G R A
-func near(_ a: [UInt8], _ b: [UInt8]) -> Bool { zip(a, b).allSatisfy { abs(Int($0) - Int($1)) < 6 } }
-let red: [UInt8] = [0, 0, 255, 255], green: [UInt8] = [0, 255, 0, 255], blue: [UInt8] = [255, 0, 0, 255], white: [UInt8] = [255, 255, 255, 255], black: [UInt8] = [0, 0, 0, 255]
-
-let source = try testImage(1280, 720), upright = try Picture(try Picture.open(source), width: 1280, height: 720, fit: .fill)
-check(near(color(upright, 5, 5), red) && near(color(upright, 1270, 5), green) && near(color(upright, 5, 710), blue) && near(color(upright, 1270, 710), white), "picture is the right way up, in the right colors")
-let square = try Picture.open(try testImage(1000, 1000))
-check(near(color(try Picture(square, width: 1280, height: 720, fit: .contain), 5, 300), black), "contain adds black bars")
-check(near(color(try Picture(square, width: 1280, height: 720, fit: .fill), 5, 300), red), "fill leaves no bars")
-let phone = try Picture(try Picture.open(try testImage(720, 1280, type: "public.jpeg", orientation: 6)), width: 1280, height: 720, fit: .stretch)
-check(near(color(phone, 5, 5), blue) && near(color(phone, 1270, 5), red), "camera orientation is respected")
-
-let turned = upright.turnedCounterclockwise()
-check((turned.width, turned.height) == (720, 1280) && near(color(turned, 5, 5), green) && near(color(turned, 5, 1270), red) && near(color(turned, 710, 5), white), "boot logo is turned counterclockwise")
-for (p, w, h) in [(upright, 1280, 720), (turned, 720, 1280)] {
-    let b = p.bmp
-    check(b.count == 54 + 1280 * 720 * 4 && b[28] == 32 && bmpSize(b)! == (w, h), "BMP \(w) × \(h), 32 bit")
-    check(Array(b[54..<58]) == color(p, 0, h - 1), "BMP starts with the last line")
-    check(stride(from: 57, to: b.count, by: 4).allSatisfy { b[$0] == 255 }, "BMP is opaque")
-}
-
-// MARK: Themes
-let themeData = try Theme.make(upright, menu: .lock, name: "Grün \"1\"", author: "Me"), theme = try Theme(themeData)
-check(theme.menu == "lock" && theme.name == "Grün \"1\"" && theme.author == "Me" && theme.version == 16 && theme.problems.isEmpty, "theme is complete")
-let jpeg = JPEG(theme.files["image.jpg"]!)!
-check((jpeg.width, jpeg.height, jpeg.baseline) == (1280, 720, true), "theme image is a baseline JPEG of 1280 × 720")
-check(try ThemeMenu.parse("home, LOCK,home") == [.home, .lock] && ThemeMenu.parse("all").count == 7, "list of menus")
-refuses("unknown menu", 2) { _ = try ThemeMenu.parse("home,foo") }
 
 // MARK: Payloads
 var hekate = Data([0x08, 0x00, 0x4F, 0xE2, 0x70]) + Data(count: 0x113) + Data("ICTC653\0".utf8) + noise(1000)
@@ -107,12 +50,12 @@ check(library.selected()?.name == "Main.bin", "renaming keeps the selection and 
 
 // MARK: Placing files
 let card = dir.appendingPathComponent("card")
-_ = try file("card/bootloader/bootlogo.bmp", Data("mine".utf8))
+_ = try file("card/bootloader/old.bin", Data("mine".utf8))
 refuses("nothing is written if one file is in the way", 3) {
-    try Files.place([Planned(path: "themes/new.nxtheme", data: Data([1])), Planned(path: "bootloader/bootlogo.bmp", data: Data([2]))], under: card, replace: false)
+    try Files.place([Planned(path: "new/new.bin", data: Data([1])), Planned(path: "bootloader/old.bin", data: Data([2]))], under: card, replace: false)
 }
-check(!FileManager.default.fileExists(atPath: card.appendingPathComponent("themes").path), "not even the first file")
-check(try Data(contentsOf: card.appendingPathComponent("bootloader/bootlogo.bmp")) == Data("mine".utf8), "the file in the way is unchanged")
+check(!FileManager.default.fileExists(atPath: card.appendingPathComponent("new").path), "not even the first file")
+check(try Data(contentsOf: card.appendingPathComponent("bootloader/old.bin")) == Data("mine".utf8), "the file in the way is unchanged")
 try FileManager.default.createSymbolicLink(at: card.appendingPathComponent("link.bin"), withDestinationURL: dir.appendingPathComponent("nowhere"))
 refuses("broken link counts as existing", 3) { try Files.place([Planned(path: "link.bin", data: Data([1]))], under: card, replace: false) }
 refuses("two files for one place") { try Files.place([Planned(path: "a", data: Data()), Planned(path: "A", data: Data())], under: card, replace: true) }
@@ -121,33 +64,32 @@ refuses("a folder is never replaced") { try Files.place([Planned(path: "folder.b
 check(Files.safeName("Größe: Äpfel/日本 .bin") == "Groesse-Aepfel-ri-ben-.bin" && Files.safeName("../..") == "unnamed", "safe names")
 
 // MARK: Sending over MTP
-let list = [try file("out/x-home.nxtheme", themeData), try file("out/x-background.bmp", upright.bmp), try file("out/x-bootlogo.bmp", turned.bmp), hekateFile]
-let artifacts = try list.map { try Artifact($0) }
-let wanted = ["themes/x-home.nxtheme", "bootloader/res/background.bmp", "bootloader/bootlogo.bmp", "bootloader/payloads/hekate-ctcaer.bin"]
-check(artifacts.map(\.file.path) == wanted, "every file knows its place")
-refuses("24-bit BMP") { var b = upright.bmp; b[28] = 24; _ = try Artifact(try file("out/bad.bmp", b)) }
-refuses("damaged theme") { _ = try Artifact(try file("out/bad.nxtheme", themeData.prefix(themeData.count / 2))) }
+let fuseeFile = try file("out/fusee.bin", noise(70_000))
+let artifacts = [try Artifact(hekateFile), try Artifact(fuseeFile)]
+let wanted = ["bootloader/payloads/hekate-ctcaer.bin", "bootloader/payloads/fusee.bin"]
+check(artifacts.map(\.file.path) == wanted, "payloads go to hekate's folder")
+refuses("only payloads can be sent") { _ = try Artifact(try file("out/x.nxtheme", Data([1]))) }
 
 let console = FakeConsole(), session = try MTPSession(console)
 let boot = console.add("Bootloader") // FAT ignores upper and lower case
 console.add("hekate_ipl.ini", in: boot, Data("[config]".utf8))
 results = []
 try MTP.send(artifacts, over: session) { results.append($1) }
-check(results == [.written, .written, .written, .written], "everything is sent")
+check(results == [.written, .written], "everything is sent")
 let expected = Dictionary(uniqueKeysWithValues: zip(wanted.map { $0.replacingOccurrences(of: "bootloader", with: "Bootloader") }, artifacts.map(\.file.data)))
 check(console.files == expected.merging(["Bootloader/hekate_ipl.ini": Data("[config]".utf8)]) { a, _ in a }, "files arrive unchanged, missing folders are created")
 results = []
 let count = console.nodes.count
 try MTP.send(artifacts, over: session) { results.append($1) }
-check(results == [.identical, .identical, .identical, .identical] && console.nodes.count == count, "sending again changes nothing")
+check(results == [.identical, .identical] && console.nodes.count == count, "sending again changes nothing")
 hekate.append(7)
-let changed = try Artifact(try file("in3/hekate ctcaer.bin", hekate)), fresh = try Artifact(try file("out/new.nxtheme", themeData))
+let changed = try Artifact(try file("in3/hekate ctcaer.bin", hekate)), fresh = try Artifact(try file("out/new.bin", noise(3000)))
 refuses("MTP never overwrites", 3) { try MTP.send([fresh, changed], over: session) { _, _ in } }
 check(console.nodes.count == count, "and sends nothing at all then")
 console.free = 10
 refuses("not enough space") { try MTP.send([fresh], over: session) { _, _ in } }
 console.free = 1 << 30
-let hidden = console.add("?", in: console.nodes.first { $0.value.name == "themes" }!.key, Data())
+let hidden = console.add("?", in: console.nodes.first { $0.value.name == "payloads" }!.key, Data())
 console.unreadable = [hidden]
 refuses("an unreadable entry could be the same file") { try MTP.send([fresh], over: session) { _, _ in } }
 console.unreadable = []

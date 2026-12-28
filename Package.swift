@@ -7,7 +7,7 @@ let package = Package(
     products: [.executable(name: "macrcm", targets: ["macrcm"])],
     targets: [
         .target(name: "MTPKit", linkerSettings: [.linkedFramework("IOUSBHost"), .linkedFramework("IOKit")]),
-        .target(name: "SwitchKit", dependencies: ["MTPKit"], linkerSettings: [.linkedFramework("ImageIO"), .linkedFramework("CoreGraphics")]),
+        .target(name: "SwitchKit", dependencies: ["MTPKit"]),
         .target(name: "TerminalUI"),
         .executableTarget(name: "macrcm", dependencies: ["SwitchKit", "MTPKit", "TerminalUI"]),
         .executableTarget(name: "selftest", dependencies: ["SwitchKit", "MTPKit", "TerminalUI"]),

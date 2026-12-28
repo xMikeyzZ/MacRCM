@@ -13,10 +13,6 @@ struct Menus {
             let selected = library.selected()
             let rows = [
                 Row("Payloads", selected?.name ?? "none selected"),
-                Row("Switch backgrounds", "NXThemes"),
-                Row("hekate background", "1280 × 720"),
-                Row("hekate boot logo", "720 × 1280"),
-                Row("Send files", "SD card or DBI"),
                 Row("Connected devices"),
             ]
             guard case .open(let i) = try List.select(["MacRCM"], rows, root: true, note: note, cursor: &cursor) else { continue }
@@ -25,10 +21,6 @@ struct Menus {
             do {
                 switch i {
                 case 0: try payloads()
-                case 1: try themes()
-                case 2: try hekate(logo: false)
-                case 3: try hekate(logo: true)
-                case 4: try finished()
                 default: try devices()
                 }
             } catch let q as Quit { throw q } catch { note = message(error) }
@@ -50,7 +42,7 @@ struct Menus {
                 switch choice {
                 case .open(let i): try library.select(all[i])
                 case .key("a"):
-                    let files = try choose(path + ["Add"], types: ["bin"], multiple: true)
+                    let files = try choose(path + ["Add"])
                     guard !files.isEmpty else { continue }
                     if let replace = try confirmReplace(path, { try library.add(files, replace: $0) }) { try library.add(files, replace: replace) }
                     note = try files.flatMap { try Payload($0).warnings }.first
@@ -71,90 +63,7 @@ struct Menus {
         }
     }
 
-    // MARK: Creating
-
-    private func themes() throws {
-        let path = ["MacRCM", "Switch backgrounds"]
-        guard let image = try choose(path, types: nil, multiple: false).first else { return }
-        _ = try Picture.open(image) // complain now, not after all the questions
-        var marked: Set<Int> = [], cursor = 0, note: String? = "Mark the menus that get this image."
-        let menus = ThemeMenu.allCases
-        menu: while true {
-            let rows = menus.enumerated().map { Row($1.title, $1.rawValue, marked: marked.contains($0)) }
-            switch try List.select(path + [image.lastPathComponent], rows, keys: [(" ", "mark"), ("a", "all"), ("c", "continue")], enter: "mark", note: note, cursor: &cursor) {
-            case .open(let i): marked.formSymmetricDifference([i])
-            case .key(" "): marked.formSymmetricDifference([cursor]); cursor += 1
-            case .key("a"): marked = marked.count == menus.count ? [] : Set(menus.indices)
-            case .key("c"):
-                if !marked.isEmpty { break menu }
-                note = "Mark at least one menu with the space bar."
-            default: return
-            }
-        }
-        guard let fit = try chooseFit(path) else { return }
-        let suggestion = image.deletingPathExtension().lastPathComponent
-        guard let typed = try List.ask(path + ["Name"], ["Name of the theme. Leave it empty for \"\(suggestion)\"."]),
-              let author = try List.ask(path + ["Author"], ["Author. Can be left empty."]) else { return }
-        let name = typed.trimmingCharacters(in: .whitespaces).isEmpty ? suggestion : typed
-        try create(path) { replace in
-            try createThemes(image, marked.sorted().map { menus[$0] }, name: name, author: author, fit: fit, folder: home.themes, replace: replace)
-        }
-    }
-
-    private func hekate(logo: Bool) throws {
-        let path = ["MacRCM", logo ? "hekate boot logo" : "hekate background"]
-        guard let image = try choose(path, types: nil, multiple: false).first else { return }
-        let opened = try Picture.open(image)
-        var turned = false
-        if logo, opened.width < opened.height {
-            var c = 0
-            guard case .open(let i) = try List.select(path, [Row("Turn it for me", "the image looks right as it is"), Row("It is already turned", "made for hekate")],
-                                                      note: "The image is upright. hekate needs boot logos turned by 90°.", cursor: &c) else { return }
-            turned = i == 1
-        }
-        guard let fit = try chooseFit(path) else { return }
-        try create(path) { try createHekate(image, logo: logo, alreadyTurned: turned, fit: fit, folder: home.hekate, replace: $0) }
-    }
-
-    private func chooseFit(_ path: [String]) throws -> Fit? {
-        var c = 0
-        guard case .open(let i) = try List.select(path + ["Size"], Fit.allCases.map { Row($0.rawValue.capitalized, $0.explanation) }, cursor: &c) else { return nil }
-        return Fit.allCases[i]
-    }
-
-    /// Creates files, asks before replacing, and offers to send the result.
-    private func create(_ path: [String], _ work: (Bool) throws -> [URL]) throws {
-        var files: [URL] = []
-        func attempt(_ replace: Bool) throws { try List.working(path + ["Create"]) { files = try work(replace) } }
-        do { try attempt(false) } catch AppError.exists(let names) {
-            guard try askReplace(path, names) else { return }
-            try attempt(true)
-        }
-        try send(files, path)
-    }
-
     // MARK: Sending
-
-    private func finished() throws {
-        let path = ["MacRCM", "Send files"]
-        var marked: Set<URL> = [], cursor = 0
-        while true {
-            let files = [home.themes, home.hekate].flatMap { f in
-                ((try? FileManager.default.contentsOfDirectory(at: f, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? [])
-                    .filter { ["nxtheme", "bmp"].contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-            }
-            let rows = files.map { Row($0.lastPathComponent, $0.deletingLastPathComponent().lastPathComponent, marked: marked.contains($0)) }
-            switch try List.select(path, rows, keys: (files.isEmpty ? [] : [(" ", "mark")]) + [("o", "other files")], enter: marked.isEmpty ? "send" : "send marked",
-                                   empty: "Nothing created yet. Payloads are sent from their own list.", cursor: &cursor) {
-            case .open(let i): try send(marked.isEmpty ? [files[i]] : files.filter(marked.contains), path); marked = []
-            case .key(" "): marked.formSymmetricDifference([files[cursor]]); cursor += 1
-            case .key("o"):
-                let other = try choose(path, types: ["bin", "nxtheme", "bmp"], multiple: true)
-                if !other.isEmpty { try send(other, path) }
-            default: return
-            }
-        }
-    }
 
     private func send(_ urls: [URL], _ parent: [String]) throws {
         let list = try urls.map { try Artifact($0) }, path = parent + ["Send"]
@@ -202,7 +111,7 @@ struct Menus {
     }
 
     /// Files from the file window, or dragged into the terminal when no window can be shown.
-    private func choose(_ path: [String], types: [String]?, multiple: Bool) throws -> [URL] {
+    private func choose(_ path: [String]) throws -> [URL] {
         var useWindow = false
         if FilePicker.isAvailable {
             var c = 0
@@ -211,10 +120,8 @@ struct Menus {
         }
         if useWindow {
             Screen.draw(path, ["  Choose in the window that just opened."])
-            return FilePicker.pick(types: types, multiple: multiple, message: multiple ? "Choose files" : "Choose an image")
+            return FilePicker.pick(types: ["bin"], message: "Choose payloads")
         }
-        let files = splitPaths(try List.ask(path, ["Drag \(multiple ? "files" : "an image") in here, then press Enter."]) ?? "").map { URL(fileURLWithPath: $0) }
-        guard multiple || files.count < 2 else { throw AppError.failed("Only one image at a time.") }
-        return files
+        return splitPaths(try List.ask(path, ["Drag files in here, then press Enter."]) ?? "").map { URL(fileURLWithPath: $0) }
     }
 }

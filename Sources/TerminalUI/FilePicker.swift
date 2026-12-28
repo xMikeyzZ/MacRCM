@@ -14,14 +14,14 @@ public enum FilePicker {
     public static var isAvailable: Bool { ProcessInfo.processInfo.environment["SSH_CONNECTION"] == nil }
 
     /// Shows the standard macOS open panel. Returns an empty list if it was cancelled.
-    public static func pick(types: [String]?, multiple: Bool, message: String) -> [URL] {
+    public static func pick(types: [String]?, message: String) -> [URL] {
         let filter = TypeFilter(types)
         return withExtendedLifetime(filter) {
             run { panel in
                 panel.delegate = filter
                 panel.canChooseFiles = true
                 panel.canChooseDirectories = false
-                panel.allowsMultipleSelection = multiple
+                panel.allowsMultipleSelection = true
                 panel.message = message
                 panel.prompt = "Choose"
             }

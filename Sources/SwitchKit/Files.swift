@@ -22,7 +22,7 @@ public enum AppError: Error, CustomStringConvertible {
     }
 }
 
-/// A file to be written below some root folder, for example "bootloader/res/background.bmp" on an SD card.
+/// A file to be written below some root folder, for example "bootloader/payloads/hekate.bin" on an SD card.
 public struct Planned {
     public let path: String, data: Data
     public init(path: String, data: Data) { self.path = path; self.data = data }
@@ -138,6 +138,4 @@ public struct Home {
         return Home(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("MacRCM"))
     }
     public var payloads: URL { url.appendingPathComponent("Payloads") }
-    public var themes: URL { url.appendingPathComponent("Themes") }
-    public var hekate: URL { url.appendingPathComponent("Hekate") }
 }

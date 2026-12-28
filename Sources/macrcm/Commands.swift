@@ -7,7 +7,7 @@ let library = Library(home)
 let crystalID = "cafe.moya.CrystalRCM"
 
 let help = """
-macrcm – payloads and backgrounds for a Nintendo Switch
+macrcm – payloads for a Nintendo Switch
 
   macrcm                                      interactive menu
   macrcm status                               connected console, SD cards and selected payload
@@ -21,17 +21,9 @@ macrcm – payloads and backgrounds for a Nintendo Switch
   macrcm payload remove <name>                move to the Trash
   macrcm payload launcher [name]              show in the Finder and open CrystalRCM
 
-  macrcm theme create <image> --menu <home,lock,…|all> [--name <name>] [--author <name>]
-  macrcm theme info <file.nxtheme>            check a theme
-  macrcm theme menus                          list the menus
+  macrcm send <name or file>... --sd          copy to the SD card in this Mac
+  macrcm send <name or file>... --mtp         copy to a console running DBI's MTP responder
 
-  macrcm hekate background <image>            background for hekate's menu
-  macrcm hekate bootlogo <image>              boot logo; --already-turned if it is upright 720 × 1280
-
-  macrcm send <file or payload>... --sd       copy to the SD card in this Mac
-  macrcm send <file or payload>... --mtp      copy to a console running DBI's MTP responder
-
-Creating images:  --fit fill|contain|stretch   --out <folder>
 SD card:          --volume <path>              --dry-run
 MTP:              --device <number>
 Everywhere:       --json for list, info and status
@@ -83,45 +75,6 @@ func report(_ file: Planned, _ result: Placed) {
     }
 }
 
-// MARK: Creating
-
-/// Creates themes in `folder` and returns the files.
-func createThemes(_ image: URL, _ menus: [ThemeMenu], name: String, author: String, fit: Fit, folder: URL, replace: Bool) throws -> [URL] {
-    let picture = try screenPicture(image, fit)
-    let files = try menus.map { m in
-        Planned(path: "\(Files.safeName(name))-\(m.rawValue).nxtheme", data: try Theme.make(picture, menu: m, name: name, author: author))
-    }
-    return try save(files, folder, replace)
-}
-
-func createHekate(_ image: URL, logo: Bool, alreadyTurned: Bool, fit: Fit, folder: URL, replace: Bool) throws -> [URL] {
-    let picture: Picture
-    if logo, alreadyTurned {
-        picture = try Picture(try Picture.open(image), width: Picture.screen.height, height: Picture.screen.width, fit: fit)
-    } else {
-        let upright = try screenPicture(image, fit)
-        picture = logo ? upright.turnedCounterclockwise() : upright
-    }
-    let name = Files.safeName(image.deletingPathExtension().lastPathComponent)
-    return try save([Planned(path: name + (logo ? "-bootlogo.bmp" : "-background.bmp"), data: picture.bmp)], folder, replace)
-}
-
-private func screenPicture(_ url: URL, _ fit: Fit) throws -> Picture {
-    let image = try Picture.open(url)
-    if image.width < Picture.screen.width, image.height < Picture.screen.height {
-        print("  Note: the image is only \(image.width) × \(image.height), so it will look blurry on 1280 × 720.")
-    }
-    if image.width < image.height { print("  Note: the image is upright, the screen is not. See --fit.") }
-    return try Picture(image, width: Picture.screen.width, height: Picture.screen.height, fit: fit)
-}
-
-private func save(_ files: [Planned], _ folder: URL, _ replace: Bool) throws -> [URL] {
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    print("  In \(folder.path):")
-    try Files.place(files, under: folder, replace: replace, done: report)
-    return files.map { folder.appendingPathComponent($0.path) }
-}
-
 // MARK: Sending
 
 func openConsole(_ key: String?) throws -> MTPSession {
@@ -140,8 +93,7 @@ func openConsole(_ key: String?) throws -> MTPSession {
 func sendToCard(_ list: [Artifact], _ card: Card, replace: Bool) throws {
     print("  To the SD card \(card.name):")
     try card.send(list, replace: replace, done: report)
-    printNext(list)
-    print("  Eject the card in the Finder before you take it out.")
+    print("  hekate shows it under Payloads. Eject the card in the Finder before you take it out.")
 }
 
 func sendToConsole(_ list: [Artifact], _ key: String?) throws {
@@ -149,12 +101,7 @@ func sendToConsole(_ list: [Artifact], _ key: String?) throws {
     defer { s.close() }
     print("  To the SD card in \(s.deviceName.isEmpty ? "the console" : s.deviceName), over MTP:")
     try MTP.send(list, over: s, done: report)
-    printNext(list)
-}
-
-private func printNext(_ list: [Artifact]) {
-    print("")
-    for line in Artifact.nextSteps(list) { print("  " + line) }
+    print("  hekate shows it under Payloads.")
 }
 
 /// A path, or the name of a payload in the library.
@@ -264,59 +211,11 @@ func describe(_ p: Payload) -> [String] {
     ["Name       \(p.name)", "Looks like \(p.kind)", "Size       \(p.size) bytes", "SHA-256    \(p.sha256)"] + p.warnings.map { "Note: \($0)" }
 }
 
-func describe(_ t: Theme) -> [String] {
-    ["Name     \(t.name)", "Author   \(t.author.isEmpty ? "–" : t.author)", "Menu     \(ThemeMenu(rawValue: t.menu)?.title ?? t.menu)", "Version  \(t.version)",
-     "Inside   " + t.files.sorted { $0.key < $1.key }.map { "\($0.key) (\(size(UInt64($0.value.count))))" }.joined(separator: ", ")]
-}
-
-private func fitOption(_ args: inout Args) throws -> Fit {
-    guard let v = try args.value("--fit") else { return .fill }
-    guard let f = Fit(rawValue: v) else { throw AppError.usage("--fit takes fill, contain or stretch.") }
-    return f
-}
-
-func runTheme(_ input: Args) throws {
-    var args = input
-    guard let command = args.rest.first else { throw AppError.usage("Usage: macrcm theme create|info|menus") }
-    args.rest.removeFirst()
-    switch command {
-    case "menus":
-        _ = try args.words(0...0, "theme menus")
-        for m in ThemeMenu.allCases { print("  " + m.rawValue.padding(toLength: 6, withPad: " ", startingAt: 0) + m.title) }
-    case "info":
-        let asJSON = args.flag("--json")
-        let t = try Theme(try Files.read(fileURL(try args.words(1...1, "theme info <file.nxtheme> [--json]")[0])))
-        if asJSON {
-            try json(["name": t.name, "author": t.author, "menu": t.menu, "version": t.version, "files": t.files.mapValues(\.count), "problems": t.problems] as [String: Any])
-        } else { describe(t).forEach { print("  " + $0) } }
-        if !t.problems.isEmpty { throw AppError.failed("This theme would not install: " + t.problems.joined(separator: ", ")) }
-    case "create":
-        let fit = try fitOption(&args), replace = args.flag("--replace"), out = try args.value("--out")
-        let name = try args.value("--name"), author = try args.value("--author") ?? "", menus = try args.value("--menu")
-        let w = try args.words(1...1, "theme create <image> --menu <home,lock,…|all>")
-        guard let menus else { throw AppError.usage("Say for which menus, for example --menu home,lock or --menu all") }
-        let image = fileURL(w[0])
-        _ = try createThemes(image, try ThemeMenu.parse(menus), name: name ?? image.deletingPathExtension().lastPathComponent,
-                             author: author, fit: fit, folder: out.map(fileURL) ?? home.themes, replace: replace)
-    default: throw AppError.usage("There is no command 'theme \(command)'. See macrcm help.")
-    }
-}
-
-func runHekate(_ input: Args) throws {
-    var args = input
-    guard let command = args.rest.first, ["background", "bootlogo"].contains(command) else { throw AppError.usage("Usage: macrcm hekate background|bootlogo <image>") }
-    args.rest.removeFirst()
-    let logo = command == "bootlogo"
-    let fit = try fitOption(&args), replace = args.flag("--replace"), out = try args.value("--out"), turned = logo && args.flag("--already-turned")
-    let w = try args.words(1...1, "hekate \(command) <image>")
-    _ = try createHekate(fileURL(w[0]), logo: logo, alreadyTurned: turned, fit: fit, folder: out.map(fileURL) ?? home.hekate, replace: replace)
-}
-
 func runSend(_ input: Args) throws {
     var args = input
     let sd = args.flag("--sd"), mtp = args.flag("--mtp"), replace = args.flag("--replace"), dry = args.flag("--dry-run")
     let volume = try args.value("--volume"), device = try args.value("--device")
-    let w = try args.words(1...1000, "send <file or payload>... --sd|--mtp")
+    let w = try args.words(1...1000, "send <name or file>... --sd|--mtp")
     guard (sd || volume != nil) != mtp else { throw AppError.usage("Say where to send: --sd or --mtp") }
     guard !mtp || !replace else { throw AppError.usage("--replace does not work with --mtp. Delete the old file on the console first.") }
     guard mtp || device == nil else { throw AppError.usage("--device only works with --mtp.") }

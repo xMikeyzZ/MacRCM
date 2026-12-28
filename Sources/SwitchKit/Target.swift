@@ -1,44 +1,14 @@
 import Foundation
 import MTPKit
 
-/// A finished file and its place on the SD card, recognized by its content.
+/// A payload and its place on the SD card, where hekate lists it under Payloads.
 public struct Artifact {
-    public enum Kind: String { case payload, theme, background, bootlogo }
-    public let kind: Kind, source: URL, file: Planned
+    public let source: URL, file: Planned
 
     public init(_ url: URL) throws {
+        _ = try Payload(url)
         source = url
-        let data = try Files.read(url), name = Files.safeName(url.lastPathComponent)
-        switch url.pathExtension.lowercased() {
-        case "bin":
-            _ = try Payload(url)
-            kind = .payload; file = Planned(path: "bootloader/payloads/" + name, data: data)
-        case "nxtheme":
-            if !Theme.isZip(data) {
-                let problems = try Theme(data).problems
-                guard problems.isEmpty else { throw AppError.failed("\(url.lastPathComponent) would not install: \(problems.joined(separator: ", "))") }
-            }
-            kind = .theme; file = Planned(path: "themes/" + name, data: data)
-        case "bmp":
-            switch bmpSize(data) {
-            case (1280, 720)?: kind = .background; file = Planned(path: "bootloader/res/background.bmp", data: data)
-            case (720, 1280)?: kind = .bootlogo; file = Planned(path: "bootloader/bootlogo.bmp", data: data)
-            default: throw AppError.failed("hekate can't use \(url.lastPathComponent). Create it with \"macrcm hekate\" first.")
-            }
-        default:
-            throw AppError.failed("Don't know where \(url.lastPathComponent) belongs. Only .bin, .nxtheme and hekate's .bmp files can be sent.")
-        }
-    }
-
-    /// What is left to do on the console.
-    public static func nextSteps(_ list: [Artifact]) -> [String] {
-        var out: [String] = []
-        let kinds = Set(list.map(\.kind))
-        if kinds.contains(.theme) { out.append("Themes: open NXThemes Installer on the console, install them and restart.") }
-        if kinds.contains(.background) { out.append("Background: shows up the next time hekate starts.") }
-        if kinds.contains(.bootlogo) { out.append("Boot logo: a boot entry with its own logopath= keeps showing that one. bootwait=0 turns logos off.") }
-        if kinds.contains(.payload) { out.append("Payloads: in hekate under Payloads.") }
-        return out
+        file = Planned(path: "bootloader/payloads/" + Files.safeName(url.lastPathComponent), data: try Files.read(url))
     }
 }
 
