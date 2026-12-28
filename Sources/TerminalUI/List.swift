@@ -32,16 +32,21 @@ public enum List {
             let shown = rows.count <= space ? rows.count : max(1, space - 2)
             let first = min(max(0, cursor - shown / 2), rows.count - shown)
             var body: [String] = rows.isEmpty ? empty.components(separatedBy: "\n").map { "  " + Style.dim($0) } : []
-            if rows.count > space { body.append(Style.dim(first > 0 ? "     ↑ \(first) more" : "")) }
+            if rows.count > space { body.append(Style.dim(first > 0 ? "      ↑ \(first) more" : "")) }
             for i in first..<(first + shown) {
                 let r = rows[i]
                 // The name matters more than the detail, which is shortened or dropped first.
                 let detail = fit(r.detail, max(0, width - 11 - r.text.count))
-                let line = (r.marked ? "•" : " ") + String(format: "%3d  ", i + 1) + pad(r.text, max(8, width - 9 - detail.count)) + detail + " "
-                body.append(i == cursor ? Style.selected(line) : r.marked ? Style.accent(line) : line)
+                let marker = r.marked ? "•" : " ", num = String(format: "%2d", i + 1)
+                let name = pad(r.text, max(8, width - 9 - detail.count))
+                let whole = marker + " " + num + "  " + name + detail + " "
+                // The index is a jump-to affordance, not a label: it recedes unless the row is the one in focus.
+                if i == cursor { body.append(Style.selected(whole)) }
+                else if r.marked { body.append(Style.accent(whole)) }
+                else { body.append(marker + " " + Style.dim(num) + "  " + name + detail + " ") }
             }
             let below = rows.count - first - shown
-            if rows.count > space { body.append(Style.dim(below > 0 ? "     ↓ \(below) more" : "")) }
+            if rows.count > space { body.append(Style.dim(below > 0 ? "      ↓ \(below) more" : "")) }
             Screen.draw(path, body + foot, hints: hints)
 
             let key = try Keyboard.key(drawnFor: (height, width), until: watch)
