@@ -137,13 +137,13 @@ func runStatus(_ input: Args) throws {
 func statusLines(_ console: Console, _ cards: [Card], _ selected: Payload?) -> [String] {
     let c: String
     switch console {
-    case .rcm: c = "in RCM, waiting for a payload"
-    case .running: c = "connected" + (MTP.devices().isEmpty ? ", but without MTP. Start DBI's MTP responder to send files." : " and ready for files over MTP")
-    case .none: c = "not connected"
+    case .rcm: c = "In RCM, waiting for a payload"
+    case .running: c = MTP.devices().isEmpty ? "Connected. Open MTP in DBI to send files." : "Connected, MTP ready"
+    case .none: c = "Not connected"
     }
     return ["Console    " + c]
-        + (cards.isEmpty ? ["SD card    none"] : cards.map { "SD card    \($0.url.path)  \(size(UInt64($0.free))) free" + ($0.isSwitch ? "" : "  (does not look like a Switch card)") })
-        + ["Payload    " + (selected.map { "\($0.name)  (\($0.kind))" } ?? "none selected"), "Folder     " + home.url.path]
+        + (cards.isEmpty ? ["SD card    None"] : cards.map { "SD card    \($0.url.path)  \(size(UInt64($0.free))) free" + ($0.isSwitch ? "" : "  (Not a Switch card)") })
+        + ["Payload    " + (selected.map { "\($0.name)  (\($0.kind))" } ?? "None selected"), "Folder     " + home.url.path]
 }
 
 func runPayload(_ input: Args) throws {

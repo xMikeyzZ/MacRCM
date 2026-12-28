@@ -36,7 +36,7 @@ struct Menus {
             let all = try library.all(), selected = library.selected()?.name
             let rows = all.map { Row($0.name, $0.kind, marked: $0.name == selected) }
             let choice = try List.select(path, rows, keys: [("a", "add")] + (all.isEmpty ? [] : [("s", "select"), ("i", "info"), ("n", "rename"), ("x", "remove")]),
-                                         enter: "send", empty: "No payloads yet. Press a to add one, for example hekate.", note: note, cursor: &cursor)
+                                         enter: "send", empty: "No payloads yet. Press a to add one.", note: note, cursor: &cursor)
             note = nil
             do {
                 switch choice {
@@ -70,9 +70,9 @@ struct Menus {
         while true {
             let cards = Card.all().filter { !$0.readOnly }
             let rcm = RCM.connected, mtp = !MTP.devices().isEmpty
-            let rows = cards.map { Row("SD card \($0.name)", $0.isSwitch ? $0.url.path : "does not look like a Switch card") }
-                + [Row("Console in RCM", rcm ? "ready" : "connect while holding volume +"),
-                   Row("Console over USB", mtp ? "ready" : "start DBI's MTP responder")]
+            let rows = cards.map { Row("SD card \($0.name)", $0.isSwitch ? $0.url.path : "Not a Switch card") }
+                + [Row("Console in RCM", rcm ? "Ready" : "Hold Volume + while connecting"),
+                   Row("Console over USB", mtp ? "Ready" : "Open MTP in DBI on the console")]
             let snapshot = (cards.map { $0.url.path }, rcm, mtp)
             let watch = {
                 (Card.all().filter { !$0.readOnly }.map { $0.url.path }, RCM.connected, !MTP.devices().isEmpty) != snapshot
