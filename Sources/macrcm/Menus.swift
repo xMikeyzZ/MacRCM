@@ -35,12 +35,12 @@ struct Menus {
         while true {
             let all = try library.all(), selected = library.selected()?.name
             let rows = all.map { Row($0.name, $0.kind, marked: $0.name == selected) }
-            let choice = try List.select(path, rows, keys: [("a", "add")] + (all.isEmpty ? [] : [("s", "send"), ("i", "info"), ("n", "rename"), ("x", "remove"), ("l", "CrystalRCM")]),
-                                         enter: "select", empty: "No payloads yet. Press a to add one, for example hekate.", note: note, cursor: &cursor)
+            let choice = try List.select(path, rows, keys: [("a", "add")] + (all.isEmpty ? [] : [("s", "select"), ("i", "info"), ("n", "rename"), ("x", "remove")]),
+                                         enter: "send", empty: "No payloads yet. Press a to add one, for example hekate.", note: note, cursor: &cursor)
             note = nil
             do {
                 switch choice {
-                case .open(let i): try library.select(all[i])
+                case .open(let i): try send([all[i].url], path)
                 case .key("a"):
                     let files = try choose(path + ["Add"])
                     guard !files.isEmpty else { continue }
@@ -48,7 +48,7 @@ struct Menus {
                     note = try files.flatMap { try Payload($0).warnings }.first
                     // The first payload is most likely the one to use.
                     if library.selected() == nil, let first = try library.all().first { try library.select(first) }
-                case .key("s"): try send([all[cursor].url], path)
+                case .key("s"): try library.select(all[cursor])
                 case .key("i"): try List.working(path + [all[cursor].name]) { describe(all[cursor]).forEach { print("  " + $0) } }
                 case .key("n"):
                     guard let name = try List.ask(path + ["Rename"], ["New name for \(all[cursor].name):"]), !name.isEmpty else { continue }
@@ -56,7 +56,6 @@ struct Menus {
                 case .key("x"):
                     var c = 0
                     if case .open(0) = try List.select(path + ["Remove"], [Row("Move \(all[cursor].name) to the Trash"), Row("Keep it")], cursor: &c) { try library.remove(all[cursor]) }
-                case .key("l"): try List.working(path + ["CrystalRCM"]) { try openLauncher(all[cursor]) }
                 default: return
                 }
             } catch let q as Quit { throw q } catch { note = message(error) }
@@ -71,13 +70,19 @@ struct Menus {
         while true {
             let cards = Card.all().filter { !$0.readOnly }
             let rows = cards.map { Row("SD card \($0.name)", $0.isSwitch ? $0.url.path : "does not look like a Switch card") }
-                + [Row("Console over USB", MTP.devices().isEmpty ? "start DBI's MTP responder" : "ready")]
+                + [Row("Console in RCM", RCM.connected ? "ready" : "connect while holding volume +"),
+                   Row("Console over USB", MTP.devices().isEmpty ? "start DBI's MTP responder" : "ready")]
             switch try List.select(path, rows, keys: [("r", "refresh")], enter: "send", note: note, cursor: &cursor) {
             case .key("r"): note = nil
             case .key: return
             case .open(let i):
                 do {
-                    guard i < cards.count else { return try List.working(path, ["Keep the console connected.", ""]) { try sendToConsole(list, nil) } }
+                    if i == cards.count {
+                        return try List.working(path, ["Keep the console connected.", ""]) { try sendToRCM(list) }
+                    }
+                    if i == cards.count + 1 {
+                        return try List.working(path, ["Keep the console connected.", ""]) { try sendToConsole(list, nil) }
+                    }
                     do { try List.working(path) { try sendToCard(list, cards[i], replace: false) } } catch AppError.exists(let names) {
                         guard try askReplace(path, names) else { continue }
                         try List.working(path) { try sendToCard(list, cards[i], replace: true) }

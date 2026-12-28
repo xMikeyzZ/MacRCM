@@ -20,12 +20,16 @@ public enum Console: String {
 
     private static func ids() -> [(vendor: Int, product: Int)] {
         var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &iterator) == KERN_SUCCESS else { return [] }
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostInterface"), &iterator) == KERN_SUCCESS else { return [] }
         defer { IOObjectRelease(iterator) }
         var out: [(vendor: Int, product: Int)] = []
         while case let s = IOIteratorNext(iterator), s != 0 {
-            func int(_ k: String) -> Int { (IORegistryEntryCreateCFProperty(s, k as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? NSNumber)?.intValue ?? 0 }
-            out.append((int("idVendor"), int("idProduct")))
+            func int(_ k: String) -> Int {
+                (IORegistryEntrySearchCFProperty(s, kIOServicePlane, k as CFString, kCFAllocatorDefault,
+                                                 IOOptionBits(kIORegistryIterateParents)) as? NSNumber)?.intValue ?? 0
+            }
+            let v = int("idVendor"), p = int("idProduct")
+            if v != 0, !out.contains(where: { $0 == (v, p) }) { out.append((v, p)) }
             IOObjectRelease(s)
         }
         return out

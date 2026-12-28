@@ -4,7 +4,6 @@ import SwitchKit
 
 let home = Home.standard
 let library = Library(home)
-let crystalID = "cafe.moya.CrystalRCM"
 
 let help = """
 macrcm – payloads for a Nintendo Switch
@@ -19,10 +18,10 @@ macrcm – payloads for a Nintendo Switch
   macrcm payload path [name]                  print the path, by default of the selected one
   macrcm payload rename <name> <new name>
   macrcm payload remove <name>                move to the Trash
-  macrcm payload launcher [name]              show in the Finder and open CrystalRCM
 
   macrcm send <name or file>... --sd          copy to the SD card in this Mac
   macrcm send <name or file>... --mtp         copy to a console running DBI's MTP responder
+  macrcm send <name or file>... --rcm         send directly to a console in RCM
 
 SD card:          --volume <path>              --dry-run
 MTP:              --device <number>
@@ -104,28 +103,19 @@ func sendToConsole(_ list: [Artifact], _ key: String?) throws {
     print("  hekate shows it under Payloads.")
 }
 
+func sendToRCM(_ list: [Artifact]) throws {
+    guard list.count == 1 else { throw AppError.usage("--rcm accepts exactly one payload.") }
+    print("  Sending \(list[0].source.lastPathComponent) directly to the Switch in RCM...")
+    try RCM.send(Files.read(list[0].source))
+    print("  Payload sent. The Switch should now boot it.")
+}
+
 /// A path, or the name of a payload in the library.
 func artifact(_ word: String) throws -> Artifact {
     let url = fileURL(word)
     if FileManager.default.fileExists(atPath: url.path) || word.contains("/") { return try Artifact(url) }
     guard ["", "bin"].contains(url.pathExtension.lowercased()) || (try? library.find(word)) != nil else { throw AppError.failed("File not found: \(url.path)") }
     return try Artifact(try library.find(word).url)
-}
-
-func openLauncher(_ p: Payload) throws {
-    func open(_ args: [String]) throws -> Bool {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        process.arguments = args
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        process.waitUntilExit()
-        return process.terminationStatus == 0
-    }
-    guard try open(["-b", crystalID]) else { throw AppError.failed("CrystalRCM is not installed.") }
-    _ = try open(["-R", p.url.path])
-    print("  Choose this file in CrystalRCM: \(p.url.path)")
-    print("  If auto-push is on there, it sends its own last payload as soon as a console is in RCM.")
 }
 
 // MARK: Commands
@@ -158,7 +148,7 @@ func statusLines(_ console: Console, _ cards: [Card], _ selected: Payload?) -> [
 
 func runPayload(_ input: Args) throws {
     var args = input
-    guard let command = args.rest.first else { throw AppError.usage("Usage: macrcm payload list|add|info|select|path|rename|remove|launcher") }
+    guard let command = args.rest.first else { throw AppError.usage("Usage: macrcm payload list|add|info|select|path|rename|remove") }
     args.rest.removeFirst()
     func object(_ p: Payload, _ selected: String?) -> [String: Any] {
         ["name": p.name, "path": p.url.path, "kind": p.kind, "size": p.size, "sha256": p.sha256, "warnings": p.warnings, "selected": p.name == selected]
@@ -202,7 +192,6 @@ func runPayload(_ input: Args) throws {
         let p = try library.find(try args.words(1...1, "payload remove <name>")[0])
         try library.remove(p)
         print("  Moved to the Trash: \(p.name)")
-    case "launcher": try openLauncher(try chosen(try args.words(0...1, "payload launcher [name]")))
     default: throw AppError.usage("There is no command 'payload \(command)'. See macrcm help.")
     }
 }
@@ -213,10 +202,10 @@ func describe(_ p: Payload) -> [String] {
 
 func runSend(_ input: Args) throws {
     var args = input
-    let sd = args.flag("--sd"), mtp = args.flag("--mtp"), replace = args.flag("--replace"), dry = args.flag("--dry-run")
+    let sd = args.flag("--sd"), mtp = args.flag("--mtp"), rcm = args.flag("--rcm"), replace = args.flag("--replace"), dry = args.flag("--dry-run")
     let volume = try args.value("--volume"), device = try args.value("--device")
-    let w = try args.words(1...1000, "send <name or file>... --sd|--mtp")
-    guard (sd || volume != nil) != mtp else { throw AppError.usage("Say where to send: --sd or --mtp") }
+    let w = try args.words(1...1000, "send <name or file>... --sd|--mtp|--rcm")
+    guard [sd || volume != nil, mtp, rcm].filter({ $0 }).count == 1 else { throw AppError.usage("Say where to send: --sd, --mtp or --rcm") }
     guard !mtp || !replace else { throw AppError.usage("--replace does not work with --mtp. Delete the old file on the console first.") }
     guard mtp || device == nil else { throw AppError.usage("--device only works with --mtp.") }
     let list = try w.map(artifact)
@@ -226,6 +215,7 @@ func runSend(_ input: Args) throws {
         return
     }
     if mtp { return try sendToConsole(list, device) }
+    if rcm { return try sendToRCM(list) }
     let card: Card
     if let volume {
         guard let c = Card(fileURL(volume)) else { throw AppError.failed("Not a folder: \(volume)") }

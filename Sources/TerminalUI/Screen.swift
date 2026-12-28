@@ -70,7 +70,7 @@ public enum Screen {
     /// Logo, sized by the window alone so that it is the same on every screen, with air around it if there is room.
     private static var masthead: [String] {
         let (rows, cols) = size
-        if cols >= 66, rows >= 26 { return rows >= 30 ? [""] + Logo.large.painted + [""] : Logo.large.painted }
+        if cols >= 74, rows >= 26 { return rows >= 30 ? [""] + Logo.large.painted + [""] : Logo.large.painted }
         if cols >= 37, rows >= 14 { return rows >= 18 ? [""] + Logo.small.painted + [""] : Logo.small.painted }
         return ["  " + Style.accent("MacRCM")]
     }

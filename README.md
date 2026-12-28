@@ -59,9 +59,7 @@ On the SD card, payloads go to `bootloader/payloads/`, where hekate lists them u
 
 ## Starting a payload
 
-MacRCM recognizes a console in RCM, but **does not send payloads to it**. `macrcm payload launcher` opens
-[CrystalRCM](https://github.com/prayerie/CrystalRCM) and shows the file in the Finder. If auto-push is on in CrystalRCM,
-it sends its own last payload as soon as a console is in RCM.
+MacRCM detects consoles in RCM. It does not send payloads in RCM or launch external apps.
 
 ## Tested and not tested yet
 

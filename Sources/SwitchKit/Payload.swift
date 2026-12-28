@@ -24,7 +24,7 @@ public struct Payload {
         warnings = w
     }
 
-    /// The same first bytes that CrystalRCM looks at, plus the version hekate stores at 0x118.
+    /// Identifies common payload formats and the version hekate stores at 0x118.
     static func kind(_ d: Data) -> String {
         let b = [UInt8](d.prefix(0x120))
         if b.count == 0x120, Array(b[0x118..<0x11C]) == Array("ICTC".utf8) {
