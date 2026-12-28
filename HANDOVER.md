@@ -34,9 +34,9 @@
 
 ## RCM payload injection — status (2026-12-28)
 
-### Rewrite: IOUSBHost → IOKit C plugin API (UNTESTED on hardware)
+### Rewrite: IOUSBHost → IOKit C plugin API (WORKING on hardware)
 
-`RCM.swift` was rewritten to use the IOKit C plugin API (`IOCreatePlugInInterfaceForService` → `IOUSBDeviceInterface500` → `USBDeviceOpen` → `SetConfiguration` → `IOUSBInterfaceInterface500` → `ReadPipeTO`/`WritePipeTO` → `DeviceRequestTO`), matching the approach of [CrystalRCM](https://github.com/prayerie/CrystalRCM) and fusee-launcher. Builds cleanly, selftest passes, but **not verified on a real Switch yet** — do that next.
+`RCM.swift` was rewritten to use the IOKit C plugin API (`IOCreatePlugInInterfaceForService` → `IOUSBDeviceInterface500` → `USBDeviceOpen` → `SetConfiguration` → `IOUSBInterfaceInterface500` → `ReadPipeTO`/`WritePipeTO` → `DeviceRequestTO`), matching the approach of [CrystalRCM](https://github.com/prayerie/CrystalRCM) and [switcheroo](https://github.com/budde25/switcheroo). Verified end-to-end: hekate boots on an unpatched Switch.
 
 The UUIDs (`kIOCFPlugInInterfaceID`, `kIOUSBDeviceUserClientTypeID`, etc.) can't be imported from `IOUSBLib.h` because they expand to `CFUUIDGetConstantUUIDWithBytes`, which Swift rejects. They're built at runtime via `CFUUIDCreateWithBytes` from the byte sequences in the SDK headers.
 
@@ -46,9 +46,9 @@ The UUIDs (`kIOCFPlugInInterfaceID`, `kIOUSBDeviceUserClientTypeID`, etc.) can't
 
 The 16-byte device-ID read from endpoint 0x81 failed with `IOUSBHostErrorDomain code -536870186`. Root cause: `IOUSBHostInterface(options: [])` didn't call `SetConfiguration` on the parent device, so the Tegra's bulk endpoints were never fully set up. The rewrite opens the device via the C plugin path and calls `SetConfiguration` explicitly (tolerating `kIOReturnBusy`), then opens the interface via its own plugin.
 
-### Bug 2: Payload padding was wrong (FIXED)
+### Bug 2: Payload padding — the earlier "fix" was wrong
 
-The padding between the intermezzo relocator and the payload start was 680 bytes too long. The old code computed `payloadStart - payloadAddress - intermezzo.count` but should have used `payloadStart - payloadAddress - transfer.count` (accounting for the 680-byte header). Fixed in this session.
+An earlier session shortened the padding between intermezzo and `PAYLOAD_START_ADDR` by 680 bytes, on the theory that the 4-byte length header + 676 zero bytes also map into IRAM. They don't: the boot ROM consumes the first 680 bytes as its own in-protocol header and starts writing to IRAM from offset 680 with intermezzo landing at `RCM_PAYLOAD_ADDR` itself. The correct padding is `PAYLOAD_START_ADDR - RCM_PAYLOAD_ADDR - intermezzo.count = 3524`, matching switcheroo (`PADDING_SIZE_1`) and CrystalRCM. Reverted and verified on hardware.
 
 ### Bug 3: Payload split around stack spray was wrong (FIXED)
 
