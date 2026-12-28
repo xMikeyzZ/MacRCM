@@ -5,13 +5,15 @@ public struct Row {
     public init(_ text: String, _ detail: String = "", marked: Bool = false) { self.text = text; self.detail = detail; self.marked = marked }
 }
 
-public enum Choice: Equatable { case open(Int), key(Character) }
+public enum Choice: Equatable { case open(Int), key(Character), changed }
 
 public enum List {
     /// Shows a list and waits for a choice. `cursor` survives redraws; `note` is a message, `enter` says what Enter does.
     /// The keys b (back) and q (quit) are always there.
+    /// `watch` is polled about twice a second; a true result redraws the list, so it can reflect state that
+    /// changes outside the keyboard — a console being plugged in, for instance.
     public static func select(_ path: [String], _ rows: [Row], keys extra: [(Character, String)] = [], enter: String = "open",
-                              root: Bool = false, empty: String = "", note: String? = nil, cursor: inout Int) throws -> Choice {
+                              root: Bool = false, empty: String = "", note: String? = nil, watch: (() -> Bool)? = nil, cursor: inout Int) throws -> Choice {
         let keys = extra + (root ? [] : [("b", "back")]) + [("q", "quit")]
         var typed = ""
         while true {
@@ -42,8 +44,9 @@ public enum List {
             if rows.count > space { body.append(Style.dim(below > 0 ? "     ↓ \(below) more" : "")) }
             Screen.draw(path, body + foot, hints: hints)
 
-            let key = try Keyboard.key(drawnFor: (height, width))
+            let key = try Keyboard.key(drawnFor: (height, width), until: watch)
             if key == .resized { continue }
+            if key == .updated { return .changed }
             if case .char(let c) = key, let digit = c.wholeNumberValue {
                 typed = String((typed + String(digit)).suffix(4))
                 if Int(typed).map({ rows.indices.contains($0 - 1) }) != true { typed = String(digit) }
@@ -65,7 +68,7 @@ public enum List {
                 guard keys.contains(where: { $0.0 == l }) else { continue }
                 if l == "q" { throw Quit() }
                 return .key(l)
-            case .other, .resized: break
+            case .other, .resized, .updated: break
             }
         }
     }

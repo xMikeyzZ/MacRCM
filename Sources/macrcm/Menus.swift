@@ -69,11 +69,16 @@ struct Menus {
         var cursor = 0, note: String?
         while true {
             let cards = Card.all().filter { !$0.readOnly }
+            let rcm = RCM.connected, mtp = !MTP.devices().isEmpty
             let rows = cards.map { Row("SD card \($0.name)", $0.isSwitch ? $0.url.path : "does not look like a Switch card") }
-                + [Row("Console in RCM", RCM.connected ? "ready" : "connect while holding volume +"),
-                   Row("Console over USB", MTP.devices().isEmpty ? "start DBI's MTP responder" : "ready")]
-            switch try List.select(path, rows, keys: [("r", "refresh")], enter: "send", note: note, cursor: &cursor) {
-            case .key("r"): note = nil
+                + [Row("Console in RCM", rcm ? "ready" : "connect while holding volume +"),
+                   Row("Console over USB", mtp ? "ready" : "start DBI's MTP responder")]
+            let snapshot = (cards.map { $0.url.path }, rcm, mtp)
+            let watch = {
+                (Card.all().filter { !$0.readOnly }.map { $0.url.path }, RCM.connected, !MTP.devices().isEmpty) != snapshot
+            }
+            switch try List.select(path, rows, keys: [("r", "refresh")], enter: "send", note: note, watch: watch, cursor: &cursor) {
+            case .changed, .key("r"): note = nil
             case .key: return
             case .open(let i):
                 do {
@@ -96,8 +101,14 @@ struct Menus {
     private func devices() throws {
         var cursor = 0
         while true {
-            let lines = statusLines(Console.connected(), Card.all(), library.selected()).joined(separator: "\n")
-            guard case .key("r") = try List.select(["MacRCM", "Connected devices"], [], keys: [("r", "refresh")], empty: lines, cursor: &cursor) else { return }
+            let console = Console.connected(), cards = Card.all()
+            let lines = statusLines(console, cards, library.selected()).joined(separator: "\n")
+            let snapshot = (console, cards.map { $0.url.path })
+            let watch = { (Console.connected(), Card.all().map { $0.url.path }) != snapshot }
+            switch try List.select(["MacRCM", "Connected devices"], [], keys: [("r", "refresh")], empty: lines, watch: watch, cursor: &cursor) {
+            case .changed, .key("r"): continue
+            default: return
+            }
         }
     }
 
