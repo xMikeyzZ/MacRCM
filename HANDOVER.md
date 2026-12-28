@@ -26,7 +26,7 @@
 - **All or nothing.** All conflicts are looked for before the first file is written.
 - **`._` files** that macOS creates on FAT and exFAT are removed, but only those next to files and folders MacRCM created.
 - **MTP never replaces**, because that would need deleting on the console.
-- **Menu: Enter = Send.** In the Payloads list, Enter opens the send screen, s marks a payload as selected.
+- **Menu: Enter sends directly.** In the Payloads list, Enter sends the payload at the cursor — to a Switch in RCM if one is connected, otherwise to the one writable Switch SD card. There is no destination submenu; s marks a payload as selected.
 
 ## Known limits
 

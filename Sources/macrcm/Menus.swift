@@ -40,7 +40,24 @@ struct Menus {
             note = nil
             do {
                 switch choice {
-                case .open(let i): try send([all[i].url], path)
+                case .open(let i):
+                    let list = [try Artifact(all[i].url)]
+                    if RCM.connected {
+                        try List.working(path, ["Keep the console connected.", ""]) { try sendToRCM(list) }
+                    } else {
+                        let hits = Card.all().filter { !$0.readOnly && $0.isSwitch }
+                        guard hits.count == 1, let card = hits.first else {
+                            note = hits.isEmpty
+                                ? "Nothing to send to. Put the console in RCM or insert a Switch SD card."
+                                : "Several Switch SD cards found. Keep only one connected."
+                            continue
+                        }
+                        do { try List.working(path) { try sendToCard(list, card, replace: false) } } catch AppError.exists(let names) {
+                            if try askReplace(path, names) {
+                                try List.working(path) { try sendToCard(list, card, replace: true) }
+                            }
+                        }
+                    }
                 case .key("a"):
                     let files = try choose(path + ["Add"])
                     guard !files.isEmpty else { continue }
@@ -59,42 +76,6 @@ struct Menus {
                 default: return
                 }
             } catch let q as Quit { throw q } catch { note = message(error) }
-        }
-    }
-
-    // MARK: Sending
-
-    private func send(_ urls: [URL], _ parent: [String]) throws {
-        let list = try urls.map { try Artifact($0) }, path = parent + ["Send"]
-        var cursor = 0, note: String?
-        while true {
-            let cards = Card.all().filter { !$0.readOnly }
-            let rcm = RCM.connected, mtp = !MTP.devices().isEmpty
-            let rows = cards.map { Row("SD card \($0.name)", $0.isSwitch ? $0.url.path : "Not a Switch card") }
-                + [Row("Console in RCM", rcm ? "Ready" : "Hold Volume + while connecting"),
-                   Row("Console over USB", mtp ? "Ready" : "Run MTP responder in DBI")]
-            let snapshot = (cards.map { $0.url.path }, rcm, mtp)
-            let watch = {
-                (Card.all().filter { !$0.readOnly }.map { $0.url.path }, RCM.connected, !MTP.devices().isEmpty) != snapshot
-            }
-            switch try List.select(path, rows, keys: [("r", "refresh")], enter: "send", note: note, watch: watch, cursor: &cursor) {
-            case .changed, .key("r"): note = nil
-            case .key: return
-            case .open(let i):
-                do {
-                    if i == cards.count {
-                        return try List.working(path, ["Keep the console connected.", ""]) { try sendToRCM(list) }
-                    }
-                    if i == cards.count + 1 {
-                        return try List.working(path, ["Keep the console connected.", ""]) { try sendToConsole(list, nil) }
-                    }
-                    do { try List.working(path) { try sendToCard(list, cards[i], replace: false) } } catch AppError.exists(let names) {
-                        guard try askReplace(path, names) else { continue }
-                        try List.working(path) { try sendToCard(list, cards[i], replace: true) }
-                    }
-                    return
-                } catch let q as Quit { throw q } catch { note = message(error) }
-            }
         }
     }
 
