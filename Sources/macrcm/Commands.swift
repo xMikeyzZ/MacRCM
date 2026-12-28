@@ -9,18 +9,18 @@ let help = """
 macrcm – payloads for a Nintendo Switch
 
   macrcm                                      interactive menu
-  macrcm status                               connected console, SD cards and selected payload
+  macrcm status                               what is connected and selected
 
   macrcm payload list                         payloads in the library
   macrcm payload add <file.bin>...            copy payloads into the library
   macrcm payload info <name or file>          kind, size, checksum and warnings
   macrcm payload select <name>                mark the payload to use
-  macrcm payload path [name]                  print the path, by default of the selected one
+  macrcm payload path [name]                  print its path, or the selected payload's
   macrcm payload rename <name> <new name>
   macrcm payload remove <name>                move to the Trash
 
   macrcm send <name or file>... --sd          copy to the SD card in this Mac
-  macrcm send <name or file>... --mtp         copy to a console running DBI's MTP responder
+  macrcm send <name or file>... --mtp         copy over MTP to the console (needs DBI)
   macrcm send <name or file>... --rcm         send directly to a console in RCM
 
 SD card:          --volume <path>              --dry-run
@@ -138,7 +138,7 @@ func statusLines(_ console: Console, _ cards: [Card], _ selected: Payload?) -> [
     let c: String
     switch console {
     case .rcm: c = "In RCM, waiting for a payload"
-    case .running: c = MTP.devices().isEmpty ? "Connected. Open MTP in DBI to send files." : "Connected, MTP ready"
+    case .running: c = MTP.devices().isEmpty ? "Connected. Run MTP responder in DBI to send files." : "Connected, MTP ready"
     case .none: c = "Not connected"
     }
     return ["Console    " + c]

@@ -72,7 +72,7 @@ struct Menus {
             let rcm = RCM.connected, mtp = !MTP.devices().isEmpty
             let rows = cards.map { Row("SD card \($0.name)", $0.isSwitch ? $0.url.path : "Not a Switch card") }
                 + [Row("Console in RCM", rcm ? "Ready" : "Hold Volume + while connecting"),
-                   Row("Console over USB", mtp ? "Ready" : "Open MTP in DBI on the console")]
+                   Row("Console over USB", mtp ? "Ready" : "Run MTP responder in DBI")]
             let snapshot = (cards.map { $0.url.path }, rcm, mtp)
             let watch = {
                 (Card.all().filter { !$0.readOnly }.map { $0.url.path }, RCM.connected, !MTP.devices().isEmpty) != snapshot
