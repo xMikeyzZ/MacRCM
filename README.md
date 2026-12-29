@@ -2,10 +2,8 @@
 
 Manage payloads for a modded Nintendo Switch, from the terminal. No other packages needed.
 
-Keep payloads in one place, see what they are, mark the one to use, and copy them to the SD card: in the Mac, or over USB
-to DBI's MTP responder.
-
-> **Not tested on a console yet.** See [what was tested and what was not](#tested-and-not-tested-yet).
+Keep payloads in one place, see what they are, mark the one to use, then send: boot a console in RCM directly over USB,
+copy to the SD card in the Mac, or copy over USB to DBI's MTP responder.
 
 ## Install
 
@@ -21,7 +19,9 @@ Repeat both commands after changing the code.
 
 ## Menu
 
-Run `macrcm`. The keys are always shown on the last line: arrows or numbers, Enter, `b` or Esc for back, `q` to quit.
+Run `macrcm`. In the Payloads list, Enter sends the payload at the cursor — directly to a console in RCM if one is
+connected, otherwise to the one writable Switch SD card in the Mac. `s` marks a payload as the one to use by default.
+The keys are always shown on the last line: arrows or numbers, Enter, `b` or Esc for back, `q` to quit.
 
 ## Commands
 
@@ -30,8 +30,9 @@ macrcm payload add ~/Downloads/hekate_ctcaer_6.5.3.bin
 macrcm payload select hekate_ctcaer_6.5.3
 macrcm payload path                 # for scripts
 
-macrcm send hekate_ctcaer_6.5.3 --sd
-macrcm send hekate_ctcaer_6.5.3 --mtp
+macrcm send hekate_ctcaer_6.5.3 --rcm   # boot a console in RCM directly
+macrcm send hekate_ctcaer_6.5.3 --sd    # copy to the SD card in this Mac
+macrcm send hekate_ctcaer_6.5.3 --mtp   # copy over MTP to the console (needs DBI)
 ```
 
 `macrcm help` lists everything. `payload list`, `payload info` and `status` also take `--json`.
@@ -57,22 +58,28 @@ On the SD card, payloads go to `bootloader/payloads/`, where hekate lists them u
 - Files are read back and compared after writing.
 - With several Switch cards connected, MacRCM asks for `--volume` instead of guessing.
 
-## Starting a payload
+## Booting a payload in RCM
 
-MacRCM detects consoles in RCM. It does not send payloads in RCM or launch external apps.
+With a console in RCM (volume + while connecting, through a jig or a patched console), `macrcm send <payload> --rcm`
+sends the payload over USB and the console boots it immediately. In the interactive menu, Enter does the same when
+a console in RCM is connected. No external tool is launched.
 
 ## Tested and not tested yet
 
+Tested on hardware:
+
+- RCM payload injection — hekate 6.5.3 boots on an unpatched Switch (see [HANDOVER.md](HANDOVER.md))
+- Recognizing a console in RCM (USB ID 0955:7321)
+
 Tested on a Mac, without a console:
 
-- The payload library and the menu.
-- Copying to FAT32 and exFAT disk images.
-- MTP against a simulated console.
+- The payload library and the menu
+- Copying to FAT32 and exFAT disk images
+- MTP against a simulated console
 
-**Still needs a real Switch:**
+**Still needs a real console or card:**
 
 - [ ] Sending to DBI over MTP, above all creating missing folders, which macmtp never did
-- [ ] Recognizing a console in RCM (USB ID 0955:7321)
 - [ ] A real SD card in a card reader
 
 ## Development

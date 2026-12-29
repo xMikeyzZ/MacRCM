@@ -22,7 +22,7 @@
 - **No images.** Making themes, hekate backgrounds and boot logos was removed on request. It is still in the history, in
   the first commit.
 - **MTPKit is a copy**, so that this project builds on its own and macmtp stays as it is. Fixes have to be carried over by hand.
-- **RCM detection only.** File transfers use SD or MTP.
+- **Three ways to send.** Directly to a console in RCM (payload injection over USB), to the SD card in the Mac, or over USB to DBI's MTP responder on the console.
 - **All or nothing.** All conflicts are looked for before the first file is written.
 - **`._` files** that macOS creates on FAT and exFAT are removed, but only those next to files and folders MacRCM created.
 - **MTP never replaces**, because that would need deleting on the console.
