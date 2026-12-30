@@ -32,6 +32,12 @@
 
 - The kind of a payload is a guess from its first bytes, not proof of where it comes from.
 
+## License
+
+GPL-2.0-only since 2026-12-30, because `RCM.swift` contains `intermezzo.bin` from Fusée Launcher. Its source is in `third-party/intermezzo`.
+Open: CrystalRCM, which `RCM.swift` follows, is published under the GPLv3, and that does not combine with version 2 only. Ask its author or
+rewrite those parts independently.
+
 ## RCM payload injection — status (2026-12-28)
 
 ### Rewrite: IOUSBHost → IOKit C plugin API (WORKING on hardware)

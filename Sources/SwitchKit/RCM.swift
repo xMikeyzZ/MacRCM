@@ -1,3 +1,11 @@
+// Copyright (C) 2018 Mikaela Szekely <qyriad@gmail.com>
+// Copyright (C) 2018 Kate Temkin <k@ktemkin.com>
+// Copyright (C) 2026 xMikeyzZ
+// SPDX-License-Identifier: GPL-2.0-only
+//
+// Based on Fusée Launcher and rewritten in Swift for macOS in December 2026, following CrystalRCM.
+// See THIRD-PARTY-NOTICES.md.
+
 import Foundation
 import IOKit
 import IOKit.usb

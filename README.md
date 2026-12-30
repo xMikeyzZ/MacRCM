@@ -93,4 +93,5 @@ scripts/test-cli.sh      # the finished tool, with disk images as SD cards
 
 ## License
 
-[MIT](LICENSE). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+GNU General Public License, version 2 only, see [LICENSE](LICENSE). It contains code from Fusée Launcher;
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists everything that comes from others.
